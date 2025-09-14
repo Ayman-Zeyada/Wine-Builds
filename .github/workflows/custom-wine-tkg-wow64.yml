@@ -1,0 +1,79 @@
+name: Custom Wine-TkG WoW64 CI
+
+on:
+  schedule:
+    - cron: '0 0 * * 0'  # Weekly on Sunday
+  workflow_dispatch:
+    inputs:
+      wine_version:
+        description: 'Wine version to build (leave empty for latest from repository)'
+        required: false
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifact
+        id: download-artifact
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          workflow: bootstraps.yml
+          workflow_conclusion: success
+          path: /opt
+
+      - name: Build Custom Wine-TkG WoW64
+        run: |
+          sudo apt update
+          sudo apt install debootstrap perl git wget xz-utils bubblewrap autoconf
+          sudo tar -C /opt -xpf /opt/Bootstraps/bootstraps.tar.xz
+          chmod +x build_wine.sh
+
+          # Set wine version from input or use repository default
+          if [ -n "${{ github.event.inputs.wine_version }}" ]; then
+            export WINE_VERSION="${{ github.event.inputs.wine_version }}"
+          else
+            export WINE_VERSION="$(wget -q -O - "https://raw.githubusercontent.com/Ayman-Zeyada/wine-tkg/master/VERSION" | tail -c +14)"
+          fi
+
+          # Build custom wine-staging-tkg with WoW64 support
+          export EXPERIMENTAL_WOW64="true"
+          WINE_BRANCH=staging-tkg ./build_wine.sh
+
+          # Generate checksums
+          sha256sum *.tar.xz
+
+      - name: Upload Custom Wine-TkG WoW64 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Custom-Wine-TkG-WoW64
+          path: ./*.tar.xz
+          retention-days: 30
+
+      - name: Create Release (on manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: custom-wine-tkg-${{ github.run_number }}
+          name: Custom Wine-TkG WoW64 Build ${{ github.run_number }}
+          body: |
+            Custom Wine-TkG build with WoW64 support from repository: https://github.com/Ayman-Zeyada/wine-tkg.git
+
+            **Build Configuration:**
+            - Branch: staging-tkg
+            - Architecture: amd64-wow64 (64-bit with 32-bit compatibility without multilib)
+            - Repository: https://github.com/Ayman-Zeyada/wine-tkg.git
+
+            **Features:**
+            - Wine Staging patches
+            - Wine-TkG additional patches
+            - WoW64 mode (32-on-64) support
+            - Optimized compilation flags
+          files: ./*.tar.xz
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
