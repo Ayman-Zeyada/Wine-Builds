@@ -24,6 +24,17 @@ jobs:
           workflow: bootstraps.yml
           workflow_conclusion: success
           path: /opt
+          repo: Kron4ek/Wine-Builds
+        continue-on-error: true
+
+      - name: Download from original repo if local fails
+        if: steps.download-artifact.outcome == 'failure'
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          workflow: bootstraps.yml
+          workflow_conclusion: success
+          path: /opt
+          repo: Kron4ek/Wine-Builds
 
       - name: Build Custom Wine-TkG WoW64
         run: |
