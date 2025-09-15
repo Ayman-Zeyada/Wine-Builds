@@ -208,14 +208,21 @@ if [ -n "${CUSTOM_SRC_PATH}" ]; then
 	BUILD_NAME="${WINE_VERSION}"-custom
 elif [ "$WINE_BRANCH" = "staging-tkg" ] || [ "$WINE_BRANCH" = "staging-tkg-ntsync" ]; then
 	if [ "$WINE_BRANCH" = "staging-tkg" ] && [ "${EXPERIMENTAL_WOW64}" = "true" ]; then
+		echo "Cloning wine-tkg repository with WoW64 branch..."
 		git clone https://github.com/Ayman-Zeyada/wine-tkg.git wine -b wow64
 	else
 		if [ "$WINE_BRANCH" = "staging-tkg" ]; then
-			git clone https://github.com/Ayman-Zeyada/wine-tkg.git wine
+			echo "Cloning wine-tkg repository with default branch (mali-32bit-proxy-memory)..."
+			git clone https://github.com/Ayman-Zeyada/wine-tkg.git wine -b mali-32bit-proxy-memory
 		else
+			echo "Cloning wine-tkg repository with ntsync branch..."
 			git clone https://github.com/Ayman-Zeyada/wine-tkg.git wine -b ntsync
 		fi
 	fi
+
+	# Log the actual branch checked out
+	echo "Current wine repository branch:"
+	cd wine && git branch --show-current && git log --oneline -1 && cd ..
 
 	WINE_VERSION="$(cat wine/VERSION | tail -c +14)"
 	BUILD_NAME="${WINE_VERSION}"-"${WINE_BRANCH}"
